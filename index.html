@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EFIVP — Beta</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #161a23;
+    --border: #262c3a;
+    --text: #e8ebf2;
+    --muted: #8b93a7;
+    --accent: #4ade80;
+    --accent-dark: #22c55e;
+    --beta: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, #1a2030 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 520px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  .badge {
+    display: inline-block;
+    background: rgba(245,158,11,.15);
+    color: var(--beta);
+    border: 1px solid rgba(245,158,11,.4);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 40px; letter-spacing: .02em; }
+  .subtitle { color: var(--muted); margin-top: 6px; }
+
+  .latest {
+    margin-top: 28px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255,255,255,.02);
+  }
+  .latest-label { font-size: 13px; color: var(--muted); }
+  .latest-version { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .latest-date { font-size: 13px; color: var(--muted); }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 16px;
+    padding: 16px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #052e16;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn:active { transform: scale(.98); }
+  .btn.disabled { opacity: .5; pointer-events: none; }
+  .btn.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 15px;
+    padding: 12px;
+  }
+  .btn.secondary:hover { background: rgba(255,255,255,.05); }
+
+  .section-title { margin-top: 32px; font-size: 15px; color: var(--muted); }
+  select {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px 14px;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .notes {
+    margin-top: 12px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    white-space: pre-wrap;
+  }
+  .notes:empty { display: none; }
+  .file-info { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .status { margin-top: 16px; font-size: 14px; color: var(--muted); text-align: center; }
+  footer { margin-top: 28px; text-align: center; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">BETA</span>
+    <h1>EFIVP</h1>
+    <p class="subtitle">Descarga la última versión de prueba del juego.</p>
+
+    <div class="latest">
+      <div class="latest-label">Última versión</div>
+      <div class="latest-version" id="latestVersion">Cargando…</div>
+      <div class="latest-date" id="latestDate"></div>
+      <a class="btn disabled" id="latestBtn" href="#">⬇ Descargar nueva versión</a>
+    </div>
+
+    <h2 class="section-title">Cambios por versión</h2>
+    <select id="versionSelect" aria-label="Ver cambios de una versión" disabled>
+      <option>Cargando versiones…</option>
+    </select>
+    <div class="file-info" id="fileInfo"></div>
+    <div class="notes" id="notes"></div>
+
+    <p class="status" id="status"></p>
+    <footer>EFIVP Beta · Las versiones beta pueden contener errores.</footer>
+  </main>
+
+<script>
+  // ─────────────────────────────────────────────────────────────
+  // CONFIGURACIÓN
+  // Por defecto las versiones se leen de los Releases de GitHub del repo.
+  // Si prefieres poner los enlaces a mano, rellena VERSIONES_MANUALES
+  // (la primera de la lista es la más nueva) y se usarán esas en su lugar.
+  // Solo se puede descargar la más nueva; del resto solo se muestran las notas.
+  // ─────────────────────────────────────────────────────────────
+  const GITHUB_REPO = "nihaobingchilling666/EFIVPBETA";
+
+  // Enlace de descarga de la versión más nueva. Pega aquí tu enlace
+  // (Google Drive, Mega, Mediafire, etc.). Si lo dejas vacío ("")
+  // se usará el archivo del último Release de GitHub.
+  const ENLACE_DESCARGA = "https://www.dropbox.com/scl/fi/vqbcczc9eieyxbvfk7rfw/BETA.zip?rlkey=z0aujbkkj27if1od50dvei7he&st=wgvz5995&dl=1";
+
+  const VERSIONES_MANUALES = [
+    { version: "v0.1.0", fecha: "2026-12-11", notas: "Parcheado bugs" }
+    // { version: "v0.2.0", fecha: "2026-12-11", url: "https://.../EFIVP-0.2.0.zip", notas: "Cambios de esta versión" },
+    // { version: "v0.1.0", fecha: "2026-12-01", notas: "Primera beta" },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  let versions = [];
+
+  function formatDate(d) {
+    if (!d) return "";
+    const date = new Date(d);
+    if (isNaN(date)) return d;
+    return date.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function formatSize(bytes) {
+    if (!bytes) return "";
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1 ? mb.toFixed(1) + " MB" : (bytes / 1024).toFixed(0) + " KB";
+  }
+
+  async function loadFromGitHub() {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100`);
+    if (!res.ok) throw new Error("GitHub respondió " + res.status);
+    const releases = await res.json();
+    return releases
+      .filter((r) => !r.draft)
+      .map((r) => {
+        const asset = r.assets && r.assets[0];
+        return {
+          version: r.name || r.tag_name,
+          fecha: r.published_at,
+          url: asset ? asset.browser_download_url : r.zipball_url,
+          archivo: asset ? asset.name : "Código fuente (.zip)",
+          tamano: asset ? asset.size : 0,
+          notas: r.body || "",
+        };
+      });
+  }
+
+  function setLink(btn, url) {
+    btn.href = url;
+    btn.classList.toggle("disabled", !url);
+  }
+
+  function showSelected(i) {
+    const v = versions[i];
+    $("notes").textContent = v.notas ? v.notas.trim() : "Sin notas de cambios para esta versión.";
+    $("fileInfo").textContent = formatDate(v.fecha);
+  }
+
+  function render() {
+    if (!versions.length) {
+      setLink($("latestBtn"), ENLACE_DESCARGA);
+      $("latestVersion").textContent = ENLACE_DESCARGA ? "Nueva versión" : "Aún no hay versiones";
+      $("versionSelect").innerHTML = "<option>Sin versiones</option>";
+      return;
+    }
+
+    const latest = versions[0];
+    $("latestVersion").textContent = latest.version;
+    $("latestDate").textContent = formatDate(latest.fecha);
+    setLink($("latestBtn"), ENLACE_DESCARGA || latest.url);
+
+    const select = $("versionSelect");
+    select.innerHTML = "";
+    versions.forEach((v, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = v.version + (i === 0 ? " (última)" : "");
+      select.appendChild(opt);
+    });
+    select.disabled = false;
+    select.addEventListener("change", () => showSelected(select.value));
+    showSelected(0);
+  }
+
+  async function init() {
+    try {
+      versions = VERSIONES_MANUALES.length ? VERSIONES_MANUALES : await loadFromGitHub();
+    } catch (err) {
+      $("status").textContent = "No se pudieron cargar las versiones. Inténtalo de nuevo más tarde.";
+      $("latestVersion").textContent = "—";
+      console.error(err);
+    }
+    render();
+  }
+
+  init();
+</script>
+</body>
+</html>
